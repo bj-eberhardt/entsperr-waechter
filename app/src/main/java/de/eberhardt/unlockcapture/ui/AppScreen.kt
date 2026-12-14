@@ -8,10 +8,12 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -304,7 +306,16 @@ private fun AboutDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.about_title)) },
-        text = { Text(stringResource(R.string.about_body)) },
+        text = {
+            BoxWithConstraints {
+                Text(
+                    text = stringResource(R.string.about_body),
+                    modifier = Modifier
+                        .heightIn(max = maxHeight * 0.65f)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+        },
         confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }

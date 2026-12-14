@@ -1,21 +1,27 @@
+# Gradle and Kotlin build state
 .gradle/
+.gradle-*/
 .gradle-home/
 .gradle-user-home/
 .kotlin/
-
 build/
-*/build/
+**/build/
+gradle/gradle-daemon-jvm.properties
 
-local.properties
+# Android Studio and local machine files
 .idea/
 *.iml
+local.properties
+.DS_Store
+Thumbs.db
 
+# Signing material and generated packages
+*.jks
+*.keystore
+keystore.properties
 *.apk
 *.aab
+*.apks
 
-.DS_Store
-
+# Generated website output
 pages-dist/
-
-keystore.jks
-keystore.properties

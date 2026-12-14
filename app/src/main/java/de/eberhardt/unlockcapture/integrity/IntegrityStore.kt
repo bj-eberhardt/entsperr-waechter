@@ -5,7 +5,14 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-class IntegrityStore {
+class IntegrityStore private constructor(
+    private val fileOverride: File?,
+    private val testOnly: Boolean,
+) {
+    constructor() : this(fileOverride = null, testOnly = false)
+
+    internal constructor(file: File) : this(fileOverride = file, testOnly = true)
+
     companion object {
         private const val FILE_NAME = "integrity.jsonl"
     }
@@ -24,7 +31,7 @@ class IntegrityStore {
         record: Record,
     ) {
         val appContext = context.applicationContext
-        val file = File(appContext.filesDir, FILE_NAME)
+        val file = fileFor(appContext)
         synchronized(lock) {
             val map = loadAllLocked(file).toMutableMap()
             map[record.uri] = record
@@ -37,7 +44,7 @@ class IntegrityStore {
         uri: String,
     ): Record? {
         val appContext = context.applicationContext
-        val file = File(appContext.filesDir, FILE_NAME)
+        val file = fileFor(appContext)
         synchronized(lock) {
             return loadAllLocked(file)[uri]
         }
@@ -45,11 +52,37 @@ class IntegrityStore {
 
     fun list(context: Context): List<Record> {
         val appContext = context.applicationContext
-        val file = File(appContext.filesDir, FILE_NAME)
+        val file = fileFor(appContext)
         synchronized(lock) {
             return loadAllLocked(file).values.sortedByDescending { it.tsMs }
         }
     }
+
+    internal fun upsert(record: Record) {
+        val file = testFile()
+        synchronized(lock) {
+            val map = loadAllLocked(file).toMutableMap()
+            map[record.uri] = record
+            writeAllLocked(file, map.values.sortedBy { it.tsMs })
+        }
+    }
+
+    internal fun get(uri: String): Record? {
+        synchronized(lock) {
+            return loadAllLocked(testFile())[uri]
+        }
+    }
+
+    internal fun list(): List<Record> {
+        synchronized(lock) {
+            return loadAllLocked(testFile()).values.sortedByDescending { it.tsMs }
+        }
+    }
+
+    private fun fileFor(context: Context): File = fileOverride ?: File(context.filesDir, FILE_NAME)
+
+    private fun testFile(): File = check(testOnly) { "Test file is not configured" }
+        .let { checkNotNull(fileOverride) }
 
     private fun loadAllLocked(file: File): Map<String, Record> {
         if (!file.exists()) return emptyMap()

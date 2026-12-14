@@ -20,14 +20,6 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 
 class AuditLog {
-    private data class Record(
-        val ts: Long,
-        val type: String,
-        val msg: String,
-        val metaJson: String,
-        val mac: String,
-    )
-
     data class Entry(
         val tsMs: Long,
         val type: String,
@@ -46,7 +38,6 @@ class AuditLog {
         private const val KEY_ALIAS = "UnlockCaptureAuditHmac"
         private const val FILE_NAME = "audit.log"
         private const val TAMPER_FLAG_NAME = "audit.tampered"
-        private const val RETENTION_MS = 14L * 24 * 60 * 60 * 1000
         const val EVENT_UNLOCK_FAILED = "unlock_failed"
         const val EVENT_UNLOCK_SUCCESS = "unlock_success"
     }
@@ -84,7 +75,6 @@ class AuditLog {
 
             synchronized(lock) {
                 val now = System.currentTimeMillis()
-                val cutoffMs = now - RETENTION_MS
 
                 val verified = readVerifiedRecords(file, key)
                 val existingRecords =
@@ -97,13 +87,13 @@ class AuditLog {
                         }
                     }
 
-                val retained = existingRecords.filter { it.ts >= cutoffMs }
+                val retained = retainLatestAuditRecords(existingRecords, MAX_AUDIT_RECORDS - 1)
                 val rebuilt = rebuildChain(key, retained)
                 writeAtomically(appContext.filesDir, file, rebuilt)
 
                 val prev = rebuilt.lastOrNull()?.mac ?: ""
                 val metaJson = JSONObject(meta as Map<*, *>).toString()
-                val payload = canonicalPayload(now, type, message, metaJson, prev)
+                val payload = canonicalAuditPayload(now, type, message, metaJson, prev)
                 val mac = hmacBase64(key, payload)
                 val json =
                     JSONObject().apply {
@@ -152,41 +142,16 @@ class AuditLog {
             lineNo++
             if (line.isBlank()) continue
 
-            val obj =
-                runCatching { JSONObject(line) }.getOrNull()
-                    ?: return ReadResult(entries, AuditLogVerification.Tampered(lineNo, "Invalid JSON"))
+            when (val result = verifyAuditEntry(lineNo, line, expectedPrev, key, timeFmt)) {
+                is AuditEntryVerification.Invalid -> {
+                    return ReadResult(entries, AuditLogVerification.Tampered(result.lineNo, result.reason))
+                }
 
-            val ts = obj.optLong("ts", -1L)
-            val type = obj.optString("type", "")
-            val msg = obj.optString("msg", "")
-            val metaJson = obj.optString("meta", "{}")
-            val prev = obj.optString("prev", "")
-            val mac = obj.optString("mac", "")
-
-            if (ts <= 0L || type.isBlank() || mac.isBlank()) {
-                return ReadResult(entries, AuditLogVerification.Tampered(lineNo, "Missing fields"))
+                is AuditEntryVerification.Valid -> {
+                    entries.add(result.entry)
+                    expectedPrev = result.mac
+                }
             }
-            if (prev != expectedPrev) {
-                return ReadResult(entries, AuditLogVerification.Tampered(lineNo, "Broken chain"))
-            }
-
-            val payload = canonicalPayload(ts, type, msg, metaJson, prev)
-            val expectedMac = hmacBase64(key, payload)
-            if (mac != expectedMac) {
-                return ReadResult(entries, AuditLogVerification.Tampered(lineNo, "MAC mismatch"))
-            }
-
-            entries.add(
-                Entry(
-                    tsMs = ts,
-                    type = type,
-                    message = msg,
-                    eventKey = runCatching { JSONObject(metaJson).optString("eventKey").takeIf { it.isNotBlank() } }.getOrNull(),
-                    result = runCatching { JSONObject(metaJson).optString("result").takeIf { it.isNotBlank() } }.getOrNull(),
-                    isoTime = timeFmt.format(Date(ts)),
-                ),
-            )
-            expectedPrev = mac
         }
 
         if (tamperFlag.exists()) {
@@ -195,17 +160,66 @@ class AuditLog {
         return ReadResult(entries, AuditLogVerification.Ok(entries.size))
     }
 
-    private fun canonicalPayload(
-        ts: Long,
-        type: String,
-        msg: String,
-        metaJson: String,
-        prev: String,
-    ): ByteArray = "$ts|$type|$msg|$metaJson|$prev".toByteArray(Charsets.UTF_8)
+    private sealed interface AuditEntryVerification {
+        data class Valid(
+            val entry: Entry,
+            val mac: String,
+        ) : AuditEntryVerification
+
+        data class Invalid(
+            val lineNo: Int,
+            val reason: String,
+        ) : AuditEntryVerification
+    }
+
+    private fun verifyAuditEntry(
+        lineNo: Int,
+        rawLine: String,
+        expectedPrev: String,
+        key: SecretKey,
+        timeFmt: DateFormat,
+    ): AuditEntryVerification {
+        val parsed = when (val result = parseAuditLine(lineNo, rawLine)) {
+            is AuditLineParsing.Invalid -> {
+                return AuditEntryVerification.Invalid(result.lineNo, result.reason)
+            }
+
+            is AuditLineParsing.Parsed -> result.line
+        }
+
+        val ts = parsed.ts ?: -1L
+        val type = parsed.type.orEmpty()
+        val msg = parsed.msg.orEmpty()
+        val metaJson = parsed.metaJson ?: "{}"
+        val prev = parsed.prev.orEmpty()
+        val mac = parsed.mac.orEmpty()
+        return when {
+            ts <= 0L || type.isBlank() || mac.isBlank() -> {
+                AuditEntryVerification.Invalid(lineNo, "Missing fields")
+            }
+
+            prev != expectedPrev -> AuditEntryVerification.Invalid(lineNo, "Broken chain")
+            mac != hmacBase64(key, canonicalAuditPayload(ts, type, msg, metaJson, prev)) -> {
+                AuditEntryVerification.Invalid(lineNo, "MAC mismatch")
+            }
+
+            else -> AuditEntryVerification.Valid(
+                entry = Entry(
+                    tsMs = ts,
+                    type = type,
+                    message = msg,
+                    eventKey = runCatching { JSONObject(metaJson).optString("eventKey").takeIf { it.isNotBlank() } }.getOrNull(),
+                    result = runCatching { JSONObject(metaJson).optString("result").takeIf { it.isNotBlank() } }.getOrNull(),
+                    isoTime = timeFmt.format(Date(ts)),
+                ),
+                mac = mac,
+            )
+        }
+    }
 
     private sealed interface VerifiedRecords {
         data class Ok(
-            val records: List<Record>,
+            val records: List<AuditRecord>,
         ) : VerifiedRecords
 
         data class Tampered(
@@ -223,49 +237,37 @@ class AuditLog {
                 return VerifiedRecords.Tampered("Read failed")
             }
 
-        val records = mutableListOf<Record>()
-        var expectedPrev = ""
+        val parsedLines = mutableListOf<AuditLine>()
         var lineNo = 0
         for (line in lines) {
             lineNo++
             if (line.isBlank()) continue
-            val obj = runCatching { JSONObject(line) }.getOrNull() ?: return VerifiedRecords.Tampered("Invalid JSON at $lineNo")
-            val ts = obj.optLong("ts", -1L)
-            val type = obj.optString("type", "")
-            val msg = obj.optString("msg", "")
-            val metaJson = obj.optString("meta", "{}")
-            val prev = obj.optString("prev", "")
-            val mac = obj.optString("mac", "")
-            if (ts <= 0L || type.isBlank() || mac.isBlank()) return VerifiedRecords.Tampered("Missing fields at $lineNo")
-            if (prev != expectedPrev) return VerifiedRecords.Tampered("Broken chain at $lineNo")
-            val payload = canonicalPayload(ts, type, msg, metaJson, prev)
-            val expectedMac = hmacBase64(key, payload)
-            if (mac != expectedMac) return VerifiedRecords.Tampered("MAC mismatch at $lineNo")
-            records.add(Record(ts = ts, type = type, msg = msg, metaJson = metaJson, mac = mac))
-            expectedPrev = mac
+            when (val parsed = parseAuditLine(lineNo, line)) {
+                is AuditLineParsing.Invalid -> return VerifiedRecords.Tampered(
+                    "\${parsed.reason} at \${parsed.lineNo}",
+                )
+
+                is AuditLineParsing.Parsed -> parsedLines.add(parsed.line)
+            }
         }
-        return VerifiedRecords.Ok(records)
+
+        return when (val verification = verifyAuditChain(parsedLines) { payload -> hmacBase64(key, payload) }) {
+            is AuditChainVerification.Valid -> VerifiedRecords.Ok(verification.records)
+            is AuditChainVerification.Tampered -> VerifiedRecords.Tampered(
+                "${verification.reason} at ${verification.atLine}",
+            )
+        }
     }
 
     private fun rebuildChain(
         key: SecretKey,
-        records: List<Record>,
-    ): List<Record> {
-        val out = ArrayList<Record>(records.size)
-        var prev = ""
-        for (r in records) {
-            val payload = canonicalPayload(r.ts, r.type, r.msg, r.metaJson, prev)
-            val mac = hmacBase64(key, payload)
-            out.add(r.copy(mac = mac))
-            prev = mac
-        }
-        return out
-    }
+        records: List<AuditRecord>,
+    ): List<AuditRecord> = rebuildAuditChain(records) { payload -> hmacBase64(key, payload) }
 
     private fun writeAtomically(
         dir: File,
         target: File,
-        records: List<Record>,
+        records: List<AuditRecord>,
     ) {
         val tmp = File(dir, "${target.name}.tmp")
         var prevMac = ""

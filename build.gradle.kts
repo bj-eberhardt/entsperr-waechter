@@ -1,20 +1,10 @@
 import io.gitlab.arturbosch.detekt.Detekt
-import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.detekt)
-}
-
-subprojects {
-    plugins.withId("org.jetbrains.kotlin.android") {
-        extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
-            jvmToolchain(17)
-        }
-    }
 }
 
 spotless {
@@ -23,6 +13,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",
@@ -38,6 +30,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",
@@ -51,6 +45,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",

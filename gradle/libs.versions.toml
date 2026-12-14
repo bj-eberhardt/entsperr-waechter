@@ -1,9 +1,11 @@
 [versions]
-agp = "8.13.2"
+agp = "9.2.1"
 kotlin = "2.3.21"
 spotless = "8.5.1"
 detekt = "1.23.8"
 ktlint = "1.7.1"
+junit = "4.13.2"
+orgJson = "20240303"
 
 activityCompose = "1.9.3"
 appcompat = "1.6.1"
@@ -42,3 +44,5 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
+junit = { module = "junit:junit", version.ref = "junit" }
+org-json = { module = "org.json:json", version.ref = "orgJson" }

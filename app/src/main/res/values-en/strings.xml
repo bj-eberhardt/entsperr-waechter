@@ -19,7 +19,7 @@
 
     <string name="action_about_privacy">About &amp; Privacy</string>
     <string name="about_title">About &amp; Privacy</string>
-    <string name="about_body">Unlock Capture creates photos or short videos with the front camera when specific events are detected, such as failed or successful unlock attempts.\n\nRecording runs through a foreground service, so Android shows a visible notification while it is active.\n\nStorage locations:\n• Photos: Pictures/UnlockCapture\n• Videos: Movies/UnlockCapture\n\nNote: This app is intended for your own devices and requires the device owner’s consent.</string>
+    <string name="about_body">Unlock Capture creates photos or short videos with the front camera when specific events are detected, such as failed or successful unlock attempts.\n\nRecording runs through a foreground service, so Android shows a visible notification while it is active.\n\nImportant note about successful unlock detection: Whether successful unlocks can be logged depends on the device, manufacturer, and Android version, and does not work on all devices. Unlocks via fingerprint, face recognition, or Smart Lock may not be reported as successful password or PIN unlocks and therefore cannot be logged reliably. This can also happen when “All unlock attempts” is selected.\n\nStorage locations:\n• Photos: Pictures/UnlockCapture\n• Videos: Movies/UnlockCapture\n\nNote: This app is intended for your own devices and requires the device owner’s consent.</string>
 
     <string name="setup_title">Setup</string>
     <string name="setup_intro">Please complete the following steps. You can change them again at any time.</string>
