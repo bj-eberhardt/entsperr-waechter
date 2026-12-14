@@ -21,8 +21,8 @@ android {
         applicationId = "de.eberhardt.unlockcapture"
         minSdk = 24
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.5.12"
+        versionCode = 18
+        versionName = "0.5.13"
     }
 
     compileOptions {
