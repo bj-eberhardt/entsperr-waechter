@@ -1,7 +1,7 @@
 package de.eberhardt.unlockcapture.audit
 
-import java.nio.charset.StandardCharsets
 import org.json.JSONObject
+import java.nio.charset.StandardCharsets
 
 internal data class AuditRecord(
     val ts: Long,

@@ -1,11 +1,11 @@
 package de.eberhardt.unlockcapture.audit
 
-import java.util.Base64
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 class AuditChainTest {
     private val mac = AuditMac { payload ->
@@ -129,5 +129,4 @@ class AuditChainTest {
             mac = record.mac,
         )
     }
-
 }

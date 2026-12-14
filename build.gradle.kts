@@ -23,6 +23,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",
@@ -38,6 +40,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",
@@ -51,6 +55,8 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/.gradle/**",
+            ".gradle-api36-home/**",
+            "**/.gradle-api36-home/**",
             ".gradle-home/**",
             "**/.gradle-home/**",
             ".gradle-user-home/**",

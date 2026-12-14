@@ -1,10 +1,10 @@
 package de.eberhardt.unlockcapture.integrity
 
-import java.io.ByteArrayInputStream
-import java.io.InputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 
 class HashingTest {
     private val hashing = Hashing()

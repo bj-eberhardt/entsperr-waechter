@@ -1,11 +1,11 @@
 package de.eberhardt.unlockcapture.integrity
 
-import java.io.File
-import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class IntegrityStoreTest {
     private val tempDirectory = Files.createTempDirectory("unlock-capture-integrity-test").toFile()

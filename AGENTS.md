@@ -22,9 +22,11 @@
 Run these from the repository root:
 
 - Windows debug build: `.\gradlew.bat --no-daemon assembleDebug`
+- Windows automatic formatting: `.\gradlew.bat spotlessApply`
 - Windows lint: `.\gradlew.bat --no-daemon lintDebug`
 - Windows unit tests: `.\gradlew.bat --no-daemon testDebugUnitTest`
 - Unix debug build: `bash ./gradlew --no-daemon assembleDebug`
+- Unix automatic formatting: `bash ./gradlew spotlessApply`
 - Unix lint: `bash ./gradlew --no-daemon lintDebug`
 - Unix unit tests: `bash ./gradlew --no-daemon testDebugUnitTest`
 - Build privacy pages locally: `bash ./scripts/build-privacy-pages.sh "contact@example.com" pages-dist`
