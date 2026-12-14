@@ -13,7 +13,7 @@
 - Required Java level is 17. `gradle.properties` pins `org.gradle.java.home` to Android Studio's bundled JBR because newer system Java versions may break Kotlin's Java version parser.
 - Android SDK targets API 36:
   - `compileSdk = 36`
-  - `minSdk = 21`
+  - `minSdk = 24`
   - `targetSdk = 36`
 - Main plugins and versions are declared in the root `build.gradle.kts`.
 
