@@ -1,10 +1,12 @@
 package de.eberhardt.unlockcapture.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -17,9 +19,14 @@ data class FailedUnlockWarningStats(
     val lastTimestampMs: Long,
 )
 
-class SettingsRepository(
-    private val context: Context,
+class SettingsRepository private constructor(
+    private val dataStore: DataStore<Preferences>,
+    @Suppress("UNUSED_PARAMETER") testOnly: Boolean,
 ) {
+    constructor(context: Context) : this(context.dataStore, testOnly = false)
+
+    internal constructor(dataStore: DataStore<Preferences>) : this(dataStore, testOnly = true)
+
     private val captureModeKey = stringPreferencesKey("capture_mode")
     private val videoDurationSecondsKey = intPreferencesKey("video_duration_seconds")
     private val unlockLoggingModeKey = stringPreferencesKey("unlock_logging_mode")
@@ -31,15 +38,11 @@ class SettingsRepository(
     private val failedUnlockWarningLastTimestampMsKey = longPreferencesKey("failed_unlock_warning_last_timestamp_ms")
 
     val appSettings: Flow<AppSettings> =
-        context.dataStore.data.map { prefs ->
+        dataStore.data.map { prefs ->
             AppSettings(
-                captureMode =
-                runCatching { CaptureMode.valueOf(prefs[captureModeKey] ?: CaptureMode.PHOTO.name) }
-                    .getOrDefault(CaptureMode.PHOTO),
-                videoDurationSeconds = (prefs[videoDurationSecondsKey] ?: 4).coerceIn(3, 20),
-                unlockLoggingMode =
-                runCatching { UnlockLoggingMode.valueOf(prefs[unlockLoggingModeKey] ?: UnlockLoggingMode.FAILED_ONLY.name) }
-                    .getOrDefault(UnlockLoggingMode.FAILED_ONLY),
+                captureMode = parseCaptureMode(prefs[captureModeKey]),
+                videoDurationSeconds = normalizeVideoDurationSeconds(prefs[videoDurationSecondsKey] ?: 4),
+                unlockLoggingMode = parseUnlockLoggingMode(prefs[unlockLoggingModeKey]),
                 lockEnabled = prefs[lockEnabledKey] ?: false,
                 lockTimeoutMs = normalizeLockTimeoutMs(prefs[lockTimeoutMsKey] ?: 0L),
                 lastAuthElapsedMs = prefs[lastAuthElapsedMsKey] ?: 0L,
@@ -48,77 +51,73 @@ class SettingsRepository(
         }
 
     val videoDurationSeconds: Flow<Int> =
-        context.dataStore.data.map { prefs ->
-            val raw = prefs[videoDurationSecondsKey] ?: 4
-            raw.coerceIn(3, 20)
+        dataStore.data.map { prefs ->
+            normalizeVideoDurationSeconds(prefs[videoDurationSecondsKey] ?: 4)
         }
 
     val unlockLoggingMode: Flow<UnlockLoggingMode> =
-        context.dataStore.data.map { prefs ->
-            runCatching { UnlockLoggingMode.valueOf(prefs[unlockLoggingModeKey] ?: UnlockLoggingMode.FAILED_ONLY.name) }
-                .getOrDefault(UnlockLoggingMode.FAILED_ONLY)
+        dataStore.data.map { prefs ->
+            parseUnlockLoggingMode(prefs[unlockLoggingModeKey])
         }
 
     val lockEnabled: Flow<Boolean> =
-        context.dataStore.data.map { prefs ->
+        dataStore.data.map { prefs ->
             prefs[lockEnabledKey] ?: false
         }
 
     val lockTimeoutMs: Flow<Long> =
-        context.dataStore.data.map { prefs ->
-            val raw = prefs[lockTimeoutMsKey] ?: 0L
-            normalizeLockTimeoutMs(raw)
+        dataStore.data.map { prefs ->
+            normalizeLockTimeoutMs(prefs[lockTimeoutMsKey] ?: 0L)
         }
 
     val lastAuthElapsedMs: Flow<Long> =
-        context.dataStore.data.map { prefs ->
+        dataStore.data.map { prefs ->
             prefs[lastAuthElapsedMsKey] ?: 0L
         }
 
     val failedUnlockWarningEnabled: Flow<Boolean> =
-        context.dataStore.data.map { prefs ->
+        dataStore.data.map { prefs ->
             prefs[failedUnlockWarningEnabledKey] ?: false
         }
 
     val captureMode: Flow<CaptureMode> =
-        context.dataStore.data.map { prefs ->
-            runCatching { CaptureMode.valueOf(prefs[captureModeKey] ?: CaptureMode.PHOTO.name) }
-                .getOrDefault(CaptureMode.PHOTO)
+        dataStore.data.map { prefs ->
+            parseCaptureMode(prefs[captureModeKey])
         }
 
     suspend fun setCaptureMode(mode: CaptureMode) {
-        context.dataStore.edit { it[captureModeKey] = mode.name }
+        dataStore.edit { it[captureModeKey] = mode.name }
     }
 
     suspend fun setVideoDurationSeconds(seconds: Int) {
-        val clamped = seconds.coerceIn(3, 20)
-        context.dataStore.edit { it[videoDurationSecondsKey] = clamped }
+        val clamped = normalizeVideoDurationSeconds(seconds)
+        dataStore.edit { it[videoDurationSecondsKey] = clamped }
     }
 
     suspend fun setUnlockLoggingMode(mode: UnlockLoggingMode) {
-        context.dataStore.edit { it[unlockLoggingModeKey] = mode.name }
+        dataStore.edit { it[unlockLoggingModeKey] = mode.name }
     }
 
     suspend fun setLockEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[lockEnabledKey] = enabled }
+        dataStore.edit { it[lockEnabledKey] = enabled }
     }
 
     suspend fun setLockTimeoutMs(timeoutMs: Long) {
         val normalized = normalizeLockTimeoutMs(timeoutMs)
-        context.dataStore.edit { it[lockTimeoutMsKey] = normalized }
+        dataStore.edit { it[lockTimeoutMsKey] = normalized }
     }
 
     suspend fun setLastAuthElapsedMs(elapsedMs: Long) {
-        context.dataStore.edit { it[lastAuthElapsedMsKey] = elapsedMs }
+        dataStore.edit { it[lastAuthElapsedMsKey] = elapsedMs }
     }
 
     suspend fun setFailedUnlockWarningEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[failedUnlockWarningEnabledKey] = enabled }
+        dataStore.edit { it[failedUnlockWarningEnabledKey] = enabled }
     }
 
     suspend fun recordFailedUnlockWarning(): FailedUnlockWarningStats {
         var stats = FailedUnlockWarningStats(count = 1, lastTimestampMs = System.currentTimeMillis())
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val count = ((prefs[failedUnlockWarningCountKey] ?: 0) + 1).coerceAtLeast(1)
             val timestampMs = System.currentTimeMillis()
             prefs[failedUnlockWarningCountKey] = count
@@ -129,14 +128,10 @@ class SettingsRepository(
     }
 
     suspend fun resetFailedUnlockWarningStats() {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs.remove(failedUnlockWarningCountKey)
             prefs.remove(failedUnlockWarningLastTimestampMsKey)
         }
     }
 
-    private fun normalizeLockTimeoutMs(timeoutMs: Long): Long = when (timeoutMs) {
-        0L, 30_000L, 300_000L -> timeoutMs
-        else -> 0L
-    }
 }

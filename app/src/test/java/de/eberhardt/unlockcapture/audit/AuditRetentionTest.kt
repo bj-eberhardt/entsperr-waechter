@@ -17,7 +17,7 @@ class AuditRetentionTest {
 
     @Test
     fun `returns an empty list when no records exist`() {
-        assertEquals(emptyList<String>(), retainLatestAuditRecords(emptyList()))
+        assertEquals(emptyList<String>(), retainLatestAuditRecords(emptyList<String>()))
     }
 
     @Test
