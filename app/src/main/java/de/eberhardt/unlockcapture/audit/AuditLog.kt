@@ -46,7 +46,6 @@ class AuditLog {
         private const val KEY_ALIAS = "UnlockCaptureAuditHmac"
         private const val FILE_NAME = "audit.log"
         private const val TAMPER_FLAG_NAME = "audit.tampered"
-        private const val RETENTION_MS = 14L * 24 * 60 * 60 * 1000
         const val EVENT_UNLOCK_FAILED = "unlock_failed"
         const val EVENT_UNLOCK_SUCCESS = "unlock_success"
     }
@@ -84,7 +83,6 @@ class AuditLog {
 
             synchronized(lock) {
                 val now = System.currentTimeMillis()
-                val cutoffMs = now - RETENTION_MS
 
                 val verified = readVerifiedRecords(file, key)
                 val existingRecords =
@@ -97,7 +95,7 @@ class AuditLog {
                         }
                     }
 
-                val retained = existingRecords.filter { it.ts >= cutoffMs }
+                val retained = retainLatestAuditRecords(existingRecords, MAX_AUDIT_RECORDS - 1)
                 val rebuilt = rebuildChain(key, retained)
                 writeAtomically(appContext.filesDir, file, rebuilt)
 
